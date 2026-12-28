@@ -1,6 +1,6 @@
 {
   "status": "active",
   "engine": "off",
-  "redirect": "off",
-  "redirect_url": ""
+  "redirect": "on",
+  "redirect_url": "https://t.me/tgshaitaan"
 }
