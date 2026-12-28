@@ -1,0 +1,50 @@
+name: rotate-guard-blob
+
+# Regenerates blob.bin from config.json + the repo secrets, and commits it.
+# Runs on every change to config.json, on a 6-hour schedule, and on demand.
+on:
+  push:
+    paths:
+      - "config.json"
+      - "tools/mundo_blob.py"
+      - ".github/workflows/rotate.yml"
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  rotate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: pip install --quiet cryptography
+      - name: Generate blob.bin
+        env:
+          MUNDO_FINGERPRINT: ${{ secrets.MUNDO_FINGERPRINT }}
+          MUNDO_PASSPHRASE:  ${{ secrets.MUNDO_PASSPHRASE }}
+        run: |
+          if [ -z "$MUNDO_FINGERPRINT" ] || [ -z "$MUNDO_PASSPHRASE" ]; then
+            echo "Set the MUNDO_FINGERPRINT and MUNDO_PASSPHRASE repo secrets first." >&2
+            exit 1
+          fi
+          python3 tools/mundo_blob.py --config config.json \
+            --fingerprint "$MUNDO_FINGERPRINT" \
+            --passphrase  "$MUNDO_PASSPHRASE" \
+            --out blob.bin
+      - name: Commit blob.bin if changed
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add blob.bin
+          if git diff --cached --quiet; then
+            echo "no change"
+          else
+            git commit -m "rotate blob.bin"
+            git push
+          fi
